@@ -17,7 +17,26 @@ function sleep(ms: number) {
 }
 
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Unknown worker error";
+  if (error instanceof Error) {
+    return error.message;
+  }
+
+  if (error && typeof error === "object") {
+    const record = error as Record<string, unknown>;
+    const message = record.message || record.error || record.details || record.code;
+
+    if (typeof message === "string" && message.trim()) {
+      return message;
+    }
+
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return "Unknown object worker error";
+    }
+  }
+
+  return String(error || "Unknown worker error");
 }
 
 async function processJob(job: VideoOverlayJob) {
@@ -27,11 +46,22 @@ async function processJob(job: VideoOverlayJob) {
   const tempDir = await createJobTempDir(job.id);
   const inputPath = path.join(tempDir, "raw.mp4");
   const outputPath = path.join(tempDir, "branded.mp4");
+  const logoPath = path.join(tempDir, "logo");
 
   try {
     const broker = await getBrokerProfile(job.broker_id);
     await downloadToFile(job.raw_video_url, inputPath);
-    await addComplianceOverlay({ inputPath, outputPath, broker });
+
+    if (broker.logo_url) {
+      await downloadToFile(broker.logo_url, logoPath);
+    }
+
+    await addComplianceOverlay({
+      inputPath,
+      outputPath,
+      broker,
+      logoPath: broker.logo_url ? logoPath : null,
+    });
 
     const finalVideoUrl = await uploadFinalVideo({
       filePath: outputPath,
@@ -73,3 +103,4 @@ async function main() {
 }
 
 void main();
+

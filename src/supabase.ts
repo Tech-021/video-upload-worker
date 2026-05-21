@@ -18,7 +18,7 @@ export type BrokerProfile = {
   first_name: string | null;
   last_name: string | null;
   website_url: string | null;
-  logo_url?: string | null;
+  logo_url: string | null;
 };
 
 export const supabase = createClient(

@@ -1,4 +1,13 @@
 import "dotenv/config";
+import os from "node:os";
+
+function getDefaultFontFile() {
+  if (os.platform() === "win32") {
+    return "C:/Windows/Fonts/arial.ttf";
+  }
+
+  return "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf";
+}
 
 function requiredEnv(name: string) {
   const value = process.env[name]?.trim();
@@ -16,5 +25,6 @@ export const config = {
   nextAppUploadUrl: requiredEnv("NEXT_APP_UPLOAD_URL"),
   workerUploadSecret: requiredEnv("WORKER_UPLOAD_SECRET"),
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || "ffmpeg",
+  fontFile: process.env.VIDEO_FONT_FILE?.trim() || getDefaultFontFile(),
   pollIntervalMs: Number(process.env.WORKER_POLL_INTERVAL_MS || 10000),
 };
