@@ -1,5 +1,9 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+import { fileURLToPath } from "node:url";
 import os from "node:os";
+
+const envPath = fileURLToPath(new URL("../.env", import.meta.url));
+dotenv.config({ path: envPath });
 
 function getDefaultFontFile() {
   if (os.platform() === "win32") {

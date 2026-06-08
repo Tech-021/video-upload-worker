@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { stat } from "node:fs/promises";
 import { promisify } from "node:util";
 import type { BrokerProfile } from "./supabase.js";
 import { config } from "./config.js";
@@ -27,6 +28,14 @@ function escapeDrawText(value: string) {
 
 function escapeFontFile(value: string) {
   return value.replace(/\\/g, "/").replace(/:/g, "\\:");
+}
+
+function tailText(value: string, maxLength = 12000) {
+  if (value.length <= maxLength) {
+    return value;
+  }
+
+  return `<truncated ${value.length - maxLength} chars>\n${value.slice(-maxLength)}`;
 }
 
 function wrapText(value: string, maxLineLength: number) {
@@ -62,6 +71,14 @@ function createDrawTextFilter(params: {
   y: string;
 }) {
   return `[${params.input}]drawtext=${params.text}:fontsize=${params.fontSize}:line_spacing=${params.lineSpacing}:fontcolor=white:x=${params.x}:y=${params.y}[${params.output}]`;
+}
+
+async function assertOutputVideo(outputPath: string) {
+  const output = await stat(outputPath).catch(() => null);
+
+  if (!output || output.size === 0) {
+    throw new Error(`ffmpeg finished but did not create a usable output video at ${outputPath}`);
+  }
 }
 
 export async function addComplianceOverlay(params: {
@@ -129,14 +146,14 @@ export async function addComplianceOverlay(params: {
     }),
     brokerLine
       ? createDrawTextFilter({
-          input: "with_regulation",
-          output: "final",
-          text: brokerText,
-          fontSize: 18,
-          lineSpacing: 6,
-          x: bottomTextX,
-          y: "h-153",
-        })
+        input: "with_regulation",
+        output: "final",
+        text: brokerText,
+        fontSize: 18,
+        lineSpacing: 6,
+        x: bottomTextX,
+        y: "h-153",
+      })
       : "[with_regulation]copy[final]",
   ].join(";");
 
@@ -163,10 +180,38 @@ export async function addComplianceOverlay(params: {
     "fast",
     "-crf",
     "23",
+    "-pix_fmt",
+    "yuv420p",
     "-c:a",
-    "copy",
+    "aac",
+    "-b:a",
+    "128k",
+    "-movflags",
+    "+faststart",
     params.outputPath,
   );
 
-  await execFileAsync(config.ffmpegPath, args);
+  try {
+    await execFileAsync(config.ffmpegPath, args, {
+      maxBuffer: 1024 * 1024 * 20,
+    });
+    await assertOutputVideo(params.outputPath);
+  } catch (error) {
+    const execError = error as {
+      message: string;
+      stderr?: string;
+      stdout?: string;
+    };
+
+    const stderr = tailText(execError.stderr?.toString() || "<no stderr>");
+    const stdout = tailText(execError.stdout?.toString() || "<no stdout>");
+
+    throw new Error(
+      `ffmpeg failed at path ${config.ffmpegPath}\n` +
+      `args: ${args.join(" ")}\n` +
+      `message: ${execError.message}\n` +
+      `stderr: ${stderr}\n` +
+      `stdout: ${stdout}`,
+    );
+  }
 }
