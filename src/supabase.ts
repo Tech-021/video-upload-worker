@@ -48,8 +48,10 @@ export async function getNextPendingJob() {
   return data;
 }
 
+const videoOverlayJobFields = "id, broker_id, raw_video_url, final_video_url, status, error";
+
 export async function markJobProcessing(jobId: string) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("video_overlay_jobs")
     .update({
       status: "processing",
@@ -57,9 +59,12 @@ export async function markJobProcessing(jobId: string) {
       error: null,
     })
     .eq("id", jobId)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .select(videoOverlayJobFields)
+    .maybeSingle<VideoOverlayJob>();
 
   if (error) throw error;
+  return data;
 }
 
 export async function markJobCompleted(jobId: string, finalVideoUrl: string) {
@@ -71,7 +76,8 @@ export async function markJobCompleted(jobId: string, finalVideoUrl: string) {
       completed_at: new Date().toISOString(),
       error: null,
     })
-    .eq("id", jobId);
+    .eq("id", jobId)
+    .eq("status", "processing");
 
   if (error) throw error;
 }
@@ -84,7 +90,8 @@ export async function markJobFailed(jobId: string, errorMessage: string) {
       error: errorMessage,
       completed_at: new Date().toISOString(),
     })
-    .eq("id", jobId);
+    .eq("id", jobId)
+    .eq("status", "processing");
 
   if (error) throw error;
 }

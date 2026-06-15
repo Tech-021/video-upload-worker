@@ -141,10 +141,17 @@ async function renderOverlay(params: {
 
 async function processJob(job: VideoOverlayJob) {
   const jobStartedAt = Date.now();
-  logJob(job.id, "Claimed pending job", {
+  logJob(job.id, "Found pending job", {
     brokerId: job.broker_id,
   });
-  await markJobProcessing(job.id);
+  const claimedJob = await markJobProcessing(job.id);
+
+  if (!claimedJob) {
+    warnJob(job.id, "Skipped job because it was already claimed by another worker");
+    return;
+  }
+
+  job = claimedJob;
   logJob(job.id, "Marked job as processing");
 
   const tempDir = await createJobTempDir(job.id);

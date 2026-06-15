@@ -38,6 +38,14 @@ function tailText(value: string, maxLength = 12000) {
   return `<truncated ${value.length - maxLength} chars>\n${value.slice(-maxLength)}`;
 }
 
+function isMissingExecutableError(error: unknown) {
+  return Boolean(
+    error &&
+    typeof error === "object" &&
+    (error as { code?: string }).code === "ENOENT",
+  );
+}
+
 function wrapText(value: string, maxLineLength: number) {
   const words = value.split(/\s+/).filter(Boolean);
   const lines: string[] = [];
@@ -101,7 +109,7 @@ export async function addComplianceOverlay(params: {
   const regulationLine = "Authorised and regulated by the FCA";
   const brokerLine = [brokerName, website].filter(Boolean).join(" | ");
   const fontOption = `fontfile='${escapeFontFile(config.fontFile)}':`;
-  const wrappedRiskWarning = wrapText(riskWarning, 38);
+  const wrappedRiskWarning = wrapText(riskWarning, 54);
   const wrappedCompanyLine = wrapText(companyLine, 34);
   const wrappedBrokerLine = wrapText(brokerLine, 36);
   const riskText = `${fontOption}text='${escapeDrawText(wrappedRiskWarning)}'`;
@@ -112,15 +120,16 @@ export async function addComplianceOverlay(params: {
 
   const filters = [
     "[0:v]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black[scaled]",
-    "[scaled]drawbox=x=28:y=56:w=664:h=112:color=black@0.86:t=fill[warning_box]",
+    "[scaled]drawbox=x=0:y=0:w=iw:h=116:color=black@0.74:t=fill[warning_band]",
+    "[warning_band]drawbox=x=0:y=115:w=iw:h=1:color=white@0.22:t=fill[warning_rule]",
     createDrawTextFilter({
-      input: "warning_box",
+      input: "warning_rule",
       output: "with_warning",
       text: riskText,
-      fontSize: 23,
-      lineSpacing: 8,
-      x: "48",
-      y: "72",
+      fontSize: 24,
+      lineSpacing: 7,
+      x: "(w-text_w)/2",
+      y: "34",
     }),
     "[with_warning]drawbox=x=28:y=h-278:w=664:h=164:color=black@0.86:t=fill[bottom_box]",
     params.logoPath
@@ -199,15 +208,20 @@ export async function addComplianceOverlay(params: {
   } catch (error) {
     const execError = error as {
       message: string;
+      code?: string;
       stderr?: string;
       stdout?: string;
     };
 
     const stderr = tailText(execError.stderr?.toString() || "<no stderr>");
     const stdout = tailText(execError.stdout?.toString() || "<no stdout>");
+    const missingExecutableHint = isMissingExecutableError(error)
+      ? "ffmpeg executable was not found. Install ffmpeg on the worker host or set FFMPEG_PATH to the absolute ffmpeg binary path.\n"
+      : "";
 
     throw new Error(
       `ffmpeg failed at path ${config.ffmpegPath}\n` +
+      missingExecutableHint +
       `args: ${args.join(" ")}\n` +
       `message: ${execError.message}\n` +
       `stderr: ${stderr}\n` +
