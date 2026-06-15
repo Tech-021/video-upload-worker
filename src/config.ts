@@ -46,4 +46,5 @@ export const config = {
   ffmpegPath: process.env.FFMPEG_PATH?.trim() || getDefaultFfmpegPath(),
   fontFile: process.env.VIDEO_FONT_FILE?.trim() || getDefaultFontFile(),
   pollIntervalMs: Number(process.env.WORKER_POLL_INTERVAL_MS || 10000),
+  maxConcurrentJobs: Number(process.env.WORKER_MAX_CONCURRENT_JOBS || 2),
 };

@@ -77,8 +77,11 @@ function createDrawTextFilter(params: {
   lineSpacing: number;
   x: string;
   y: string;
+  style?: string;
 }) {
-  return `[${params.input}]drawtext=${params.text}:fontsize=${params.fontSize}:line_spacing=${params.lineSpacing}:fontcolor=white:x=${params.x}:y=${params.y}[${params.output}]`;
+  const style = params.style ? `:${params.style}` : "";
+
+  return `[${params.input}]drawtext=${params.text}:fontsize=${params.fontSize}:line_spacing=${params.lineSpacing}:fontcolor=white${style}:x=${params.x}:y=${params.y}[${params.output}]`;
 }
 
 async function assertOutputVideo(outputPath: string) {
@@ -109,7 +112,7 @@ export async function addComplianceOverlay(params: {
   const regulationLine = "Authorised and regulated by the FCA";
   const brokerLine = [brokerName, website].filter(Boolean).join(" | ");
   const fontOption = `fontfile='${escapeFontFile(config.fontFile)}':`;
-  const wrappedRiskWarning = wrapText(riskWarning, 54);
+  const wrappedRiskWarning = wrapText(riskWarning, 50);
   const wrappedCompanyLine = wrapText(companyLine, 34);
   const wrappedBrokerLine = wrapText(brokerLine, 36);
   const riskText = `${fontOption}text='${escapeDrawText(wrappedRiskWarning)}'`;
@@ -119,24 +122,23 @@ export async function addComplianceOverlay(params: {
   const bottomTextX = params.logoPath ? "132" : "42";
 
   const filters = [
-    "[0:v]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2:black[scaled]",
-    "[scaled]drawbox=x=0:y=0:w=iw:h=116:color=black@0.74:t=fill[warning_band]",
-    "[warning_band]drawbox=x=0:y=115:w=iw:h=1:color=white@0.22:t=fill[warning_rule]",
-    createDrawTextFilter({
-      input: "warning_rule",
-      output: "with_warning",
-      text: riskText,
-      fontSize: 24,
-      lineSpacing: 7,
-      x: "(w-text_w)/2",
-      y: "34",
-    }),
-    "[with_warning]drawbox=x=28:y=h-278:w=664:h=164:color=black@0.86:t=fill[bottom_box]",
+    "[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280[scaled]",
+    "[scaled]copy[with_warning]",
+    "[with_warning]drawbox=x=28:y=936:w=664:h=230:color=black@0.86:t=fill[bottom_box]",
     params.logoPath
       ? "[1:v]scale=72:72:force_original_aspect_ratio=decrease,pad=72:72:(ow-iw)/2:(oh-ih)/2:color=white@0.0[logo];[bottom_box][logo]overlay=44:H-242[with_logo]"
       : "[bottom_box]copy[with_logo]",
     createDrawTextFilter({
       input: "with_logo",
+      output: "with_risk",
+      text: riskText,
+      fontSize: 17,
+      lineSpacing: 5,
+      x: "42",
+      y: "h-326",
+    }),
+    createDrawTextFilter({
+      input: "with_risk",
       output: "with_company",
       text: companyText,
       fontSize: 21,

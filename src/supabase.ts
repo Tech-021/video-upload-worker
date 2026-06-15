@@ -48,6 +48,20 @@ export async function getNextPendingJob() {
   return data;
 }
 
+export async function getNextRecoverableFfmpegJob() {
+  const { data, error } = await supabase
+    .from("video_overlay_jobs")
+    .select("id, broker_id, raw_video_url, final_video_url, status, error")
+    .eq("status", "failed")
+    .eq("error", "spawn ffmpeg ENOENT")
+    .order("completed_at", { ascending: true })
+    .limit(1)
+    .maybeSingle<VideoOverlayJob>();
+
+  if (error) throw error;
+  return data;
+}
+
 const videoOverlayJobFields = "id, broker_id, raw_video_url, final_video_url, status, error";
 
 export async function markJobProcessing(jobId: string) {
@@ -59,7 +73,7 @@ export async function markJobProcessing(jobId: string) {
       error: null,
     })
     .eq("id", jobId)
-    .eq("status", "pending")
+    .in("status", ["pending", "failed"])
     .select(videoOverlayJobFields)
     .maybeSingle<VideoOverlayJob>();
 

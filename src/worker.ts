@@ -7,6 +7,7 @@ import { uploadFinalVideo } from "./upload.js";
 import {
   getBrokerProfile,
   getNextPendingJob,
+  getNextRecoverableFfmpegJob,
   markJobCompleted,
   markJobFailed,
   markJobProcessing,
@@ -222,16 +223,28 @@ async function processJob(job: VideoOverlayJob) {
 }
 
 async function tick() {
-  const job = await getNextPendingJob();
+  if (activeJobs.size >= config.maxConcurrentJobs) {
+    return;
+  }
+
+  const pendingJob = await getNextPendingJob();
+  const job = pendingJob || await getNextRecoverableFfmpegJob();
 
   if (!job) return;
 
-  await processJob(job);
+  const activeJob = processJob(job).finally(() => {
+    activeJobs.delete(activeJob);
+  });
+
+  activeJobs.add(activeJob);
 }
+
+const activeJobs = new Set<Promise<void>>();
 
 async function main() {
   console.log("Mortgage video worker started");
   console.log(`Using ffmpeg path: ${config.ffmpegPath}`);
+  console.log(`Max concurrent video jobs: ${config.maxConcurrentJobs}`);
 
   while (true) {
     try {
