@@ -112,7 +112,7 @@ export async function addComplianceOverlay(params: {
   const regulationLine = "Authorised and regulated by the FCA";
   const brokerLine = [brokerName, website].filter(Boolean).join(" | ");
   const fontOption = `fontfile='${escapeFontFile(config.fontFile)}':`;
-  const wrappedRiskWarning = wrapText(riskWarning, 50);
+  const wrappedRiskWarning = wrapText(riskWarning, 38);
   const wrappedCompanyLine = wrapText(companyLine, 34);
   const wrappedBrokerLine = wrapText(brokerLine, 36);
   const riskText = `${fontOption}text='${escapeDrawText(wrappedRiskWarning)}'`;
@@ -123,22 +123,21 @@ export async function addComplianceOverlay(params: {
 
   const filters = [
     "[0:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280[scaled]",
-    "[scaled]copy[with_warning]",
-    "[with_warning]drawbox=x=28:y=936:w=664:h=230:color=black@0.86:t=fill[bottom_box]",
+    createDrawTextFilter({
+      input: "scaled",
+      output: "with_warning",
+      text: riskText,
+      fontSize: 23,
+      lineSpacing: 8,
+      x: "48",
+      y: "72",
+    }),
+    "[with_warning]copy[bottom_box]",
     params.logoPath
       ? "[1:v]scale=72:72:force_original_aspect_ratio=decrease,pad=72:72:(ow-iw)/2:(oh-ih)/2:color=white@0.0[logo];[bottom_box][logo]overlay=44:H-242[with_logo]"
       : "[bottom_box]copy[with_logo]",
     createDrawTextFilter({
       input: "with_logo",
-      output: "with_risk",
-      text: riskText,
-      fontSize: 17,
-      lineSpacing: 5,
-      x: "42",
-      y: "h-326",
-    }),
-    createDrawTextFilter({
-      input: "with_risk",
       output: "with_company",
       text: companyText,
       fontSize: 21,
